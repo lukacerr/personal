@@ -4,13 +4,7 @@ import { useAuthStore } from '@web/lib/auth-store';
 import { createAuthenticatedFetch } from '@web/lib/authenticated-fetch';
 import { env } from '@web/lib/env';
 
-/**
- * The one authenticated fetch of the app, exported for the requests that
- * cannot travel through Eden — the Agent chat stream hands it to `useChat`'s
- * transport. Treaty wraps this same instance, so the refresh dedupe stays
- * single: two 401s racing still share one token rotation.
- */
-export const authenticatedFetch = createAuthenticatedFetch({
+const authenticatedFetch = createAuthenticatedFetch({
 	fetcher: globalThis.fetch,
 	getAccessToken: () => useAuthStore.getState().accessToken,
 	refreshAccessToken: () => useAuthStore.getState().refreshSession(),

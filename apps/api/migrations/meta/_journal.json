@@ -134,6 +134,13 @@
       "when": 1794149225514,
       "tag": "20261108144705_clear_lockin_days",
       "breakpoints": false
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797274469532,
+      "tag": "20261214185429_square_franklin_storm",
+      "breakpoints": false
     }
   ]
 }

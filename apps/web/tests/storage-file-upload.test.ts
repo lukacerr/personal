@@ -48,11 +48,11 @@ describe('uploadStoredFiles', () => {
 	it('uploads into the given folder and returns the stored rows', async () => {
 		const selected = [new File(['x'], 'photo.png', { type: 'image/png' })];
 
-		const stored = await uploadStoredFiles(selected, { folder: 'Agent' });
+		const stored = await uploadStoredFiles(selected, { folder: 'Inbox' });
 
 		expect(enqueued[0]).toMatchObject({
 			name: 'photo.png',
-			path: 'Agent',
+			path: 'Inbox',
 			contentType: 'image/png',
 			uploadedFromNotes: false,
 		});
@@ -60,10 +60,10 @@ describe('uploadStoredFiles', () => {
 	});
 
 	it('dedupes names against the refreshed index', async () => {
-		state.files = [{ id: 'a', name: 'photo.png', path: 'Agent' }];
+		state.files = [{ id: 'a', name: 'photo.png', path: 'Inbox' }];
 		const selected = [new File(['x'], 'photo.png', { type: 'image/png' })];
 
-		await uploadStoredFiles(selected, { folder: 'Agent' });
+		await uploadStoredFiles(selected, { folder: 'Inbox' });
 
 		expect(enqueued[0]?.name).toBeDefined();
 		expect(enqueued[0]?.name).not.toBe('photo.png');
@@ -87,7 +87,7 @@ describe('uploadStoredFiles', () => {
 		failAll = true;
 		const selected = [new File(['x'], 'doc.txt', { type: 'text/plain' })];
 
-		const stored = await uploadStoredFiles(selected, { folder: 'Agent' });
+		const stored = await uploadStoredFiles(selected, { folder: 'Inbox' });
 
 		expect(stored).toEqual([]);
 	});

@@ -355,7 +355,6 @@ describe('What counts as coming back', () => {
 
 describe('Which system owns a route', () => {
 	it.each([
-		['/agent', 'agent'],
 		['/notes', 'notes'],
 		['/calendar', 'calendar'],
 		['/finance', 'finance'],

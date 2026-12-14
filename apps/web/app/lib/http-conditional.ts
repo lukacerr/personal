@@ -5,7 +5,7 @@
  * so the next ask can be conditional too.
  *
  * Only the protocol lives here. The contract stays with the caller: every index
- * has a different success shape (a bare array, `{ files }`, `{ threads }`) and
+ * has a different success shape (a bare array, `{ files }`) and
  * its own error, so `accept` is the caller's shape check throwing the caller's
  * `*ApiError`. Nothing in this file learns what an index looks like, and no
  * caller repeats the three moves that are the same everywhere.

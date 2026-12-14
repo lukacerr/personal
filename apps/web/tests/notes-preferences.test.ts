@@ -49,8 +49,6 @@ describe('Notes preferences', () => {
 		).toEqual(DEFAULT_NOTES_PREFERENCES);
 	});
 
-	// The key is the whole reason Notes and Agent stay separate modules, so it is
-	// asserted as a literal rather than through the exported constant.
 	it('reads and writes only its own storage key', () => {
 		const written: Record<string, string> = {};
 		saveNotesPreferences(
@@ -118,6 +116,5 @@ describe('useNotesPreferences', () => {
 		expect(store.get('personal-notes-view:v1')).toBe(
 			JSON.stringify({ version: 1, fontSize: 'large', margins: 'medium' }),
 		);
-		expect(store.has('personal-agent-view:v1')).toBe(false);
 	});
 });

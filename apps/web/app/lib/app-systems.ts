@@ -1,4 +1,3 @@
-import { agentSystem } from '@web/lib/agent-system';
 import { type AppBreadcrumbItem, appNavigation } from '@web/lib/app-navigation';
 import { calendarSystem } from '@web/lib/calendar-system';
 import { credentialsSystem } from '@web/lib/credentials-system';
@@ -7,7 +6,6 @@ import {
 	type IndexLoadOutcome,
 	indexLoadSucceeded,
 } from '@web/lib/index-store';
-import { lockinSystem } from '@web/lib/lockin-system';
 import { notesSystem } from '@web/lib/notes-system';
 import {
 	type SessionWorkGuard,
@@ -86,12 +84,6 @@ export type AppSystem = {
 	 */
 	loadSummary?: () => Promise<SystemSummary | undefined>;
 	/**
-	 * Where this system's summary group sits relative to the others. Defaults
-	 * to 0; ties keep sidebar order, so most systems never set it. Only the
-	 * summary moves — navigation and palette order stay the sidebar's.
-	 */
-	summaryRank?: number;
-	/**
 	 * Trailing breadcrumb items for the record this route has open, or an empty
 	 * array when the route belongs to another system or has none.
 	 */
@@ -119,7 +111,7 @@ export type AppSystem = {
 	 * Refresh this system from any screen, not only its own route.
 	 *
 	 * For the two reasons that survive scrutiny: its index is read from
-	 * everywhere — the command palette queries Notes and Agent whatever is on
+	 * everywhere — the command palette queries Notes whatever is on
 	 * screen — or it holds a queue that must ship as soon as there is a
 	 * connection, as Calendar's outbox does. It replaced a `Bootstrap` component
 	 * per system, each of which had hand-rolled its own mount pull and `online`
@@ -188,11 +180,9 @@ export async function clearLocalSystemData() {
 }
 
 export const appSystems: AppSystem[] = [
-	agentSystem,
 	calendarSystem,
 	credentialsSystem,
 	financeSystem,
-	lockinSystem,
 	notesSystem,
 	storageSystem,
 ];
@@ -321,13 +311,8 @@ export type SystemSummaryGroup = { system: AppSystem; summary: SystemSummary };
  * component stays a `map` over what it was handed.
  */
 export async function loadSystemSummaries(): Promise<SystemSummaryGroup[]> {
-	// Sidebar order first, then `summaryRank`: the sort is stable, so systems
-	// that never set a rank keep reading exactly where the navigation puts them.
-	const bySummaryRank = systemsInSidebarOrder().sort(
-		(a, b) => (a.summaryRank ?? 0) - (b.summaryRank ?? 0),
-	);
 	const groups = await Promise.all(
-		bySummaryRank.map(async (system) => ({
+		systemsInSidebarOrder().map(async (system) => ({
 			system,
 			summary: await system.loadSummary?.(),
 		})),

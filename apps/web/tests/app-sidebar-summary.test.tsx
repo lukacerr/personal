@@ -10,8 +10,6 @@ import {
 import { AppSidebar } from '@web/components/app-sidebar';
 import { SidebarProvider } from '@web/components/ui/sidebar';
 import { TooltipProvider } from '@web/components/ui/tooltip';
-import type { AgentThread } from '@web/lib/agent-api';
-import { useAgentStore } from '@web/lib/agent-store';
 import { addDays, todayLocalDate, weekdayKanji } from '@web/lib/calendar';
 import { calendarDb } from '@web/lib/calendar-db';
 import type { Payment } from '@web/lib/finance-api';
@@ -21,10 +19,6 @@ import { notesDb } from '@web/lib/notes-db';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * This happy-dom build exposes no `localStorage` — the same gap agent.test.ts
- * documents — and Finance's summary reads the remembered range from it.
- */
 function createMemoryStorage() {
 	const data = new Map<string, string>();
 	return {
@@ -40,7 +34,6 @@ vi.stubGlobal('localStorage', createMemoryStorage());
 afterEach(async () => {
 	cleanup();
 	useFinanceStore.setState({ payments: [], quote: undefined, status: 'idle' });
-	useAgentStore.setState({ threads: [], status: 'idle' });
 	await calendarDb.events.clear();
 	await calendarDb.completions.clear();
 	await notesDb.notes.clear();
@@ -115,7 +108,6 @@ describe('AppSidebar summaries', () => {
 		);
 		expect(screen.queryByRole('group', { name: 'Finance' })).toBeNull();
 		expect(screen.queryByRole('group', { name: 'Notes' })).toBeNull();
-		expect(screen.queryByRole('group', { name: 'Agent' })).toBeNull();
 	});
 
 	it('reads the totals out of the store that is already in memory', async () => {
@@ -140,14 +132,7 @@ describe('AppSidebar summaries', () => {
 		expect(within(groupOf('Finance')).queryAllByRole('link')).toEqual([]);
 	});
 
-	it('deep links a conversation and a draft, which do have one', async () => {
-		useAgentStore.setState({
-			threads: [
-				{ id: 't1', title: 'Refactor del shell', updatedAt: 20 } as AgentThread,
-				{ id: 't2', title: 'Ideas', updatedAt: 10 } as AgentThread,
-			],
-			status: 'ready',
-		});
+	it('deep links a draft', async () => {
 		await notesDb.notes.put({
 			id: 'n1',
 			title: 'Sin guardar',
@@ -161,13 +146,6 @@ describe('AppSidebar summaries', () => {
 
 		renderSidebar();
 
-		await waitFor(() => expect(groupOf('Agent')).toBeTruthy());
-		expect(
-			within(groupOf('Agent'))
-				.getByRole('link', { name: /Refactor del shell/ })
-				.getAttribute('href'),
-		).toBe('/agent?thread=t1');
-
 		await waitFor(() => expect(groupOf('Notes')).toBeTruthy());
 		const draft = groupOf('Notes');
 		expect(
@@ -176,65 +154,6 @@ describe('AppSidebar summaries', () => {
 				.getAttribute('href'),
 		).toBe('/notes?note=n1');
 		expect(within(draft).getByText('Draft')).toBeTruthy();
-	});
-
-	it('caps conversations at three however many the store holds', async () => {
-		useAgentStore.setState({
-			threads: Array.from(
-				{ length: 8 },
-				(_, index) =>
-					({
-						id: `t${index}`,
-						title: `Chat ${index}`,
-						updatedAt: 100 - index,
-					}) as AgentThread,
-			),
-			status: 'ready',
-		});
-
-		renderSidebar();
-		await waitFor(() => expect(groupOf('Agent')).toBeTruthy());
-		expect(within(groupOf('Agent')).getAllByRole('link')).toHaveLength(3);
-	});
-
-	/**
-	 * Agent's group is a recency feed, not a reading: what is next and what is
-	 * left matter more at a glance than which chat was touched last, so its rows
-	 * sink below Calendar and Finance while its navigation entry stays first.
-	 */
-	it('reads Agent conversations below Calendar and Finance', async () => {
-		seedFinance();
-		useAgentStore.setState({
-			threads: [{ id: 't1', title: 'Ideas', updatedAt: 10 } as AgentThread],
-			status: 'ready',
-		});
-		await calendarDb.events.put({
-			id: 'e1',
-			title: 'Dentista',
-			details: null,
-			tag: null,
-			date: todayLocalDate(),
-			timeMinutes: 15 * 60,
-			recurrence: null,
-			completedAt: null,
-			createdAt: 1,
-			updatedAt: 1,
-		});
-
-		renderSidebar();
-
-		await waitFor(() => {
-			expect(groupOf('Calendar')).toBeTruthy();
-			expect(groupOf('Finance')).toBeTruthy();
-			expect(groupOf('Agent')).toBeTruthy();
-		});
-		const follows = (later: HTMLElement, earlier: HTMLElement) =>
-			Boolean(
-				earlier.compareDocumentPosition(later) &
-					Node.DOCUMENT_POSITION_FOLLOWING,
-			);
-		expect(follows(groupOf('Finance'), groupOf('Calendar'))).toBe(true);
-		expect(follows(groupOf('Agent'), groupOf('Finance'))).toBe(true);
 	});
 
 	/**

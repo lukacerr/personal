@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
-import { useAgentStore } from '@web/lib/agent-store';
 import { appNavigation } from '@web/lib/app-navigation';
 import {
 	appSystems,
@@ -25,7 +24,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 afterEach(() => {
 	resumeSessionWork();
-	useAgentStore.getState().reset();
 	useFinanceStore.getState().reset();
 	useCredentialsStore.getState().reset();
 	useStorageStore.getState().reset();
@@ -69,7 +67,6 @@ describe('the system registry', () => {
 			notifications.push(getSystemDataRevision()),
 		);
 
-		useAgentStore.setState({ status: 'loading' });
 		useFinanceStore.setState({ status: 'loading' });
 		useCredentialsStore.setState({ status: 'loading' });
 		useStorageStore.setState({ status: 'loading' });
@@ -115,15 +112,13 @@ describe('the system registry', () => {
 
 		expect(total).toBe(25);
 		expect(groups.map((group) => group.system.key)).toEqual([
-			'agent',
 			'calendar',
-			'lockin',
 			'finance',
 			'storage',
 			'credentials',
 		]);
 		// The overflow comes out of the last group, never the earlier ones.
-		expect(groups.at(-1)?.commands).toHaveLength(11);
+		expect(groups.at(-1)?.commands).toHaveLength(13);
 	});
 
 	/**

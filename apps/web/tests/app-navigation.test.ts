@@ -16,9 +16,7 @@ import { describe, expect, it } from 'vitest';
 describe('app navigation', () => {
 	it('exposes the private product areas at stable static paths', () => {
 		expect(appNavigation.map(({ label, path }) => ({ label, path }))).toEqual([
-			{ label: 'Agent', path: '/agent' },
 			{ label: 'Calendar', path: '/calendar' },
-			{ label: 'Lock-in', path: '/lockin' },
 			{ label: 'Notes', path: '/notes' },
 			{ label: 'Finance', path: '/finance' },
 			{ label: 'Storage', path: '/storage' },

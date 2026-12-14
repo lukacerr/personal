@@ -20,12 +20,6 @@ vi.mock('@web/lib/calendar-sync', () => ({
 	describeDiscardedSync: () => 'discarded',
 }));
 
-const agentLoad = vi.fn(async () => 'loaded' as const);
-vi.mock('@web/lib/agent-store', () => ({
-	useAgentStore: { getState: () => ({ load: agentLoad }) },
-	agentSnapshot: () => ({ threads: [], status: 'ready' }),
-}));
-
 const financeLoad = vi.fn(async () => 'loaded' as const);
 vi.mock('@web/lib/finance-store', () => ({
 	useFinanceStore: { getState: () => ({ load: financeLoad }) },
@@ -54,8 +48,7 @@ beforeEach(() => {
 	// still needs real ones.
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(start);
-	for (const spy of [notesPull, calendarPull, agentLoad, financeLoad])
-		spy.mockClear();
+	for (const spy of [notesPull, calendarPull, financeLoad]) spy.mockClear();
 	vi.mocked(toast.error).mockClear();
 });
 
@@ -68,7 +61,7 @@ afterEach(() => {
 
 /**
  * Some systems cannot wait for someone to navigate to their screen: the command
- * palette reads the Notes and Agent indexes from anywhere, and Calendar's outbox
+ * palette reads the Notes index from anywhere, and Calendar's outbox
  * has to ship whenever a connection comes back. They declare
  * `refreshEverywhere`, and the shell's one coordinator services them next to
  * whatever the route resolves to — which is what replaced a hand-rolled
@@ -81,7 +74,6 @@ describe('Refreshing a system from another screen', () => {
 		expect(notesPull).toHaveBeenCalledOnce();
 		// No note id: the open note belongs to the route's own refresh.
 		expect(notesPull).toHaveBeenCalledWith(undefined, expect.any(Function));
-		expect(agentLoad).toHaveBeenCalledOnce();
 		expect(financeLoad).toHaveBeenCalledOnce();
 	});
 

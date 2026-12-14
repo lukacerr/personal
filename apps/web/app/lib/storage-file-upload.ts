@@ -4,8 +4,7 @@ import { useStorageStore } from '@web/lib/storage-store';
 import { createUploadQueue, type UploadItem } from '@web/lib/storage-upload';
 
 /**
- * Uploads into a folder and answers with what the server stored. Shared by
- * Notes (folder `Notes/`, flagged) and the Agent composer (folder `Agent/`).
+ * Uploads into a folder and answers with what the server stored.
  *
  * The index is refreshed first because the names it holds decide the suffix:
  * a stale copy would let a name through that the server then rejects, and a

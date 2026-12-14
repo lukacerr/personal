@@ -1,5 +1,4 @@
 import {
-	BotIcon,
 	CalendarDaysIcon,
 	ChartNoAxesCombinedIcon,
 	FolderOpenIcon,
@@ -7,27 +6,14 @@ import {
 	KeyRoundIcon,
 	type LucideIcon,
 	NotebookPenIcon,
-	TargetIcon,
 } from 'lucide-react';
 
 export const appNavigation = [
-	{
-		label: 'Agent',
-		path: '/agent',
-		description: 'Work with your personal agent and MCP tools.',
-		icon: BotIcon,
-	},
 	{
 		label: 'Calendar',
 		path: '/calendar',
 		description: 'Schedule and organize tasks by day.',
 		icon: CalendarDaysIcon,
-	},
-	{
-		label: 'Lock-in',
-		path: '/lockin',
-		description: 'Log each day of the challenge and keep every streak alive.',
-		icon: TargetIcon,
 	},
 	{
 		label: 'Notes',
@@ -62,7 +48,7 @@ export const appNavigation = [
  * it has to agree with, so renaming that route breaks a test instead of quietly
  * sending every fresh start to a route that no longer exists.
  */
-export const APP_DEFAULT_PATH = '/agent';
+export const APP_DEFAULT_PATH = '/calendar';
 
 export function getNavigationItem(pathname: string) {
 	return appNavigation.find(({ path }) => path === pathname);
