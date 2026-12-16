@@ -1,9 +1,11 @@
 import { cache, db, env, storage } from '@api/env';
+import { beginIntegration, finishIntegration } from '@api/integration-audit';
+import { integrationRequestsRouter } from '@api/integration-requests';
 import cors from '@elysia/cors';
 import openapi, { fromTypes } from '@elysia/openapi';
 import Elysia from 'elysia';
 import { helmet } from 'elysia-helmet';
-import { logger } from 'elysia-logger';
+import { HttpError, logger } from 'elysia-logger';
 import { z } from 'zod';
 import { authRouter } from './auth';
 import { credentialsRouter } from './credentials';
@@ -39,15 +41,35 @@ let lastHealth:
 	| undefined;
 
 export const app = new Elysia()
-	.onError(({ code, error, status }) => {
+	.onRequest(async ({ request, set }) => {
+		const id = await beginIntegration(request);
+		if (id) set.headers['x-personal-request'] = String(id);
+	})
+	.onAfterHandle(async ({ request, set, responseValue }) => {
+		await finishIntegration(request, Number(set.status) || 200, responseValue);
+	})
+	.onError(async ({ code, error, status, request }) => {
+		const databaseError = error as { code?: string; cause?: { code?: string } };
+		const conflict =
+			databaseError.code === '23505' || databaseError.cause?.code === '23505';
+		await finishIntegration(
+			request,
+			error instanceof HttpError
+				? error.status
+				: code === 'VALIDATION'
+					? 422
+					: code === 'NOT_FOUND'
+						? 404
+						: code === 'PARSE'
+							? 400
+							: conflict
+								? 409
+								: 500,
+		);
+
 		if (code === 'VALIDATION')
 			return status(422, { error: 'VALIDATION_ERROR' });
-		const databaseError = error as {
-			code?: string;
-			cause?: { code?: string };
-		};
-		if (databaseError.code === '23505' || databaseError.cause?.code === '23505')
-			return status(409, { error: 'UNIQUE_CONSTRAINT_VIOLATION' });
+		if (conflict) return status(409, { error: 'UNIQUE_CONSTRAINT_VIOLATION' });
 	})
 	.use(
 		// `ETag` is not a header the browser hands to JavaScript on its own, so a
@@ -103,6 +125,7 @@ export const app = new Elysia()
 		}),
 	)
 	.use(authRouter)
+	.use(integrationRequestsRouter)
 	.use(credentialsRouter)
 	.use(eventsRouter)
 	.use(filesRouter)

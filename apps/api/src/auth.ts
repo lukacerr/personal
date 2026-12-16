@@ -1,4 +1,5 @@
 import { cache, env } from '@api/env';
+import { authorizeIntegration } from '@api/integration-audit';
 import jwt from '@elysia/jwt';
 import Elysia, { redirect } from 'elysia';
 import { HttpError } from 'elysia-logger';
@@ -156,17 +157,24 @@ export const createAuthPlugin =
 					authorization: z.templateLiteral(['Bearer ', z.string()]).optional(),
 				}),
 			})
-			.resolve(async ({ headers: { authorization }, jwt }) => {
-				if (mode !== 'production')
-					return { authPayload: { email: 'dev@localhost' } };
+			.resolve(
+				async ({ headers: { authorization }, jwt, request, route, body }) => {
+					if (authorization?.startsWith('Bearer pmt_')) {
+						await authorizeIntegration(request, route, body);
+						return { authPayload: { email: 'integration@localhost' } };
+					}
 
-				if (!authorization) throw new HttpError(401, 'MISSING_TOKEN');
-				const payload = await jwt.verify(authorization.split(' ')[1]);
-				// The explicit claim check is what refuses a refresh token used as a
-				// bearer; the plugin schema alone would let it through.
-				if (payload === false || payload.typ !== 'access')
-					throw new HttpError(401, 'INVALID_TOKEN');
-				return { authPayload: payload };
-			});
+					if (mode !== 'production')
+						return { authPayload: { email: 'dev@localhost' } };
+
+					if (!authorization) throw new HttpError(401, 'MISSING_TOKEN');
+					const payload = await jwt.verify(authorization.split(' ')[1]);
+					// The explicit claim check is what refuses a refresh token used as a
+					// bearer; the plugin schema alone would let it through.
+					if (payload === false || payload.typ !== 'access')
+						throw new HttpError(401, 'INVALID_TOKEN');
+					return { authPayload: payload };
+				},
+			);
 
 export const authPlugin = createAuthPlugin(env.NODE_ENV);

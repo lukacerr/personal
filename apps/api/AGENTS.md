@@ -8,7 +8,7 @@ Lee este archivo antes de modificar:
 
 | System | Archivos |
 | --- | --- |
-| Auth | `src/auth.ts` |
+| Auth e integraciones | `src/auth.ts`, `src/integration-*.ts`, `src/schema/integration-*.ts`, `scripts/mcp*.ts` |
 | Calendar | `src/events.ts`, `src/schema/event.ts`, `src/schema/event-completion.ts` |
 | Credentials | `src/credentials.ts`, `src/credentials-crypto.ts`, `src/schema/credential.ts` |
 | Finance | `src/payments.ts`, `src/dolar.ts`, `src/schema/payment.ts` |
@@ -53,6 +53,15 @@ Lee este archivo antes de modificar:
   `createIndexCache` sobre la misma key. La cotización y los
   settings ya tienen sus stores manuales (`dolar.ts`, `finance-settings.ts`,
   `calendar-settings.ts`).
+
+## Integraciones y MCP
+
+- El servidor stdio vive en `scripts/mcp.ts`. Para emitir un perfil desde la raíz, usa `bun --no-env-file apps/api/scripts/mcp-token.ts issue local demo calendar:read notes:read`. Acepta `production` para Neon y `all` para todos los permisos actuales. El administrador usa la conexión de la base del entorno y requiere un nombre único por cliente. Nunca pases el secreto por argumentos ni lo copies al repo.
+- El cliente MCP ejecuta `bun --no-env-file <ruta absoluta>/apps/api/scripts/mcp.ts local demo` con el mismo entorno y nombre. El token dura 90 días. En Windows restringe la ACL de `~/.personal-mcp` al usuario antes de emitirlo. Para revocar usa `bun --no-env-file apps/api/scripts/mcp-token.ts revoke local demo`. Para renovar, revoca, emite y reinicia el cliente. La revocación conserva la auditoría.
+- Para instalar una copia independiente del checkout en T3, compila desde la raíz con `bun build apps/api/scripts/mcp.ts --target=bun --outfile "$HOME/.personal-mcp/personal.mjs"` y usa la ruta absoluta al bundle en lugar de `mcp.ts`. Recompila después de modificar las herramientas.
+- Un token opaco `pmt_` usa 32 bytes aleatorios. Postgres guarda SHA-256, permisos y vencimiento. El hook de entrada reserva una fila de auditoría antes de validar el cuerpo. El plugin de auth aplica el permiso por método y plantilla de ruta antes del handler, incluso en desarrollo. Agrega permisos explícitos en `integration-access.ts`. La sesión web conserva su propio flujo.
+- `integration_request` registra cada llamada autenticada a la API, incluso la consulta al historial. El cuerpo validado y el estado previo se guardan antes de escribir. El resultado se completa al responder. Un estado nulo puede indicar una interrupción. No reintentes escrituras sin comprobar el estado actual. El snapshot es una lectura previa y puede haber cambios concurrentes. El permiso `audit:read` incluye información privada de todos los sistemas. No hay API para reescribir el historial.
+- Para revertir, consulta `list_requests` y `read_request`, compara con el estado actual y usa la herramienta del sistema. La operación compensatoria también queda registrada. No se guardan valores de Credentials, cabeceras de autorización, URLs firmadas ni bytes de archivos. Las transferencias locales pasan por `~/Personal Transfers`. Los PUT y GET firmados de objetos ocurren fuera de la API. Prefiere `trash_file` para conservar los bytes. Un borrado definitivo puede perder también versiones de notas, cotizaciones y referencias.
 
 ## Auth
 

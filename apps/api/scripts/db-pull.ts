@@ -12,8 +12,7 @@
  * failed restore rolls back instead of leaving an empty database behind.
  *
  * What arrives is not quite production: the tables in `SECRET_TABLES` are emptied
- * at the end of the same transaction, because their rows are sealed with a secret
- * only production holds and would land here as envelopes nothing can open.
+ * at the end of the transaction to isolate credentials, tokens and audit data.
  *
  * The two `DATABASE_URL`s are read straight from the env files rather than
  * through `@api/env`: this needs both at once, and `@api/env` would demand the
@@ -105,17 +104,18 @@ export function dumpCreatesPublicSchema(sql: string): boolean {
 }
 
 /**
- * Tables whose rows are encrypted with a secret only production holds, and are
- * therefore worthless locally: the envelopes come back undecryptable, and the
- * screen would be a wall of rows nobody can open. They are emptied rather than
- * left as noise. Any future system that seals rows with `LUKA_SECRET` belongs
- * here too.
+ * Production credentials and integration grants must stay out of local copies.
+ * Credential envelopes cannot be opened locally. Token hashes must never authorize a local copy.
  *
  * Notes that referenced a credential are left alone on purpose. Their blocks
  * carry the id and report a reference that is gone, which is exactly what the
  * local copy should say.
  */
-const SECRET_TABLES = ['credential'];
+const SECRET_TABLES = [
+	'credential',
+	'integration_token',
+	'integration_request',
+];
 
 /**
  * Schema-qualified because the dump ends with `search_path` set to nothing.

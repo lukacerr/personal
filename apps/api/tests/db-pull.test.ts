@@ -118,6 +118,8 @@ describe('restoreArgs', () => {
 
 		expect(file).toBeGreaterThan(-1);
 		expect(wipe).toBeGreaterThan(file);
+		for (const table of ['integration_token', 'integration_request'])
+			expect(args.indexOf('DELETE FROM public.' + table)).toBeGreaterThan(file);
 		expect(args[wipe - 1]).toBe('--command');
 	});
 
