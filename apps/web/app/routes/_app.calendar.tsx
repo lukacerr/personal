@@ -6,7 +6,10 @@ import {
 	EventDeleteDialog,
 	KeybindsDialog,
 } from '@web/components/calendar/calendar-dialogs';
-import { itemKey } from '@web/components/calendar/calendar-item';
+import {
+	CalendarItemRow,
+	itemKey,
+} from '@web/components/calendar/calendar-item';
 import { CalendarSchedule } from '@web/components/calendar/calendar-schedule';
 import { CalendarToolbar } from '@web/components/calendar/calendar-toolbar';
 import { CalendarWeek } from '@web/components/calendar/calendar-week';
@@ -203,7 +206,7 @@ export default function Calendar() {
 
 	/**
 	 * The keyboard's world: every visible row, in reading order — days, then
-	 * schedule, then backlog — exactly as the components lay them out.
+	 * schedule, yesterday, then backlog — exactly as the components lay them out.
 	 */
 	const ordered = useMemo(() => {
 		const keep = (item: AgendaItem) =>
@@ -221,9 +224,16 @@ export default function Calendar() {
 		const upcoming = (
 			offset === 0 ? scheduleItems(visibleEvents, completions, week) : []
 		).filter(keep);
+		const yesterday =
+			offset === 0
+				? dayAgenda(visibleEvents, resolved, addDays(week.start, -1)).filter(
+						(item) => item.status !== 'done',
+					)
+				: [];
 		const waiting = backlogItems(visibleEvents).map(toBacklogItem).filter(keep);
 		return {
-			items: [...dayItems, ...upcoming, ...waiting],
+			yesterday,
+			items: [...dayItems, ...upcoming, ...yesterday, ...waiting],
 			/** Where the side panel begins: arrows jump across this boundary. */
 			dayCount: dayItems.length,
 		};
@@ -702,6 +712,31 @@ export default function Calendar() {
 								'lg:invisible lg:overflow-hidden lg:opacity-0',
 						)}
 					>
+						{ordered.yesterday.length > 0 && (
+							<section
+								aria-label="Yesterday"
+								className="mb-6 rounded-xl border border-muted-foreground/50 border-dashed px-4 py-2"
+							>
+								<h2 className="flex items-baseline gap-2 font-medium text-base">
+									Yesterday
+									<span className="font-mono text-muted-foreground text-xs">
+										{ordered.yesterday.length}
+									</span>
+								</h2>
+								<ul className="mt-1 divide-y">
+									{ordered.yesterday.map((item) => (
+										<CalendarItemRow
+											key={itemKey(item)}
+											item={item}
+											today={today}
+											selected={selectedKey === itemKey(item)}
+											editing={editingKey === itemKey(item)}
+											{...handlers}
+										/>
+									))}
+								</ul>
+							</section>
+						)}
 						<CalendarBacklog
 							events={visibleEvents}
 							today={today}

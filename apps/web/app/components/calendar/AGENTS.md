@@ -71,7 +71,7 @@ Lee este archivo antes de modificar `apps/web/app/components/calendar/**`,
 
 ## Pantalla
 
-- **Tres secciones, una vista**: Backlog (colapsable — el quote de la nota),
+- **Secciones principales**: Backlog (colapsable — el quote de la nota),
   los días en buckets, y Schedule. Los headings hablan el idioma de la nota
   (`火 08/18`). No hay agrupación fija: la nota fusionaba el finde bajo `週末`
   por comodidad de escritura y esa razón murió acá. **Agrupar es del usuario**:
@@ -117,6 +117,7 @@ Lee este archivo antes de modificar `apps/web/app/components/calendar/**`,
   la vista (viernes 14 → domingo 30). Los días ya pasados son historia, no
   agenda. Las flechas hojean semanas completas lunes-domingo, que es como se
   visita el pasado. Nada se purga.
+- **Yesterday** aparece encima de Backlog solo en la ventana actual y solo con pendientes de ayer, incluidas las ocurrencias de series. Respeta el filtro de tags y no revela hechos con el ojo. No cambia fechas automáticamente.
 - El día local se vuelve a leer con las mismas señales de retorno/actividad del
   refresh compartido, no solo con `visibilitychange`: una ventana que quedó
   visible y enfocada durante la medianoche debe avanzar al primer movimiento o
@@ -180,7 +181,7 @@ Lee este archivo antes de modificar `apps/web/app/components/calendar/**`,
   sobreviven el confirm de borrado y el cheatsheet de `?`. `a` y `?new=1` de
   la palette llevan el caret a la línea de add.
 - **La pantalla es keyboard-first**: ↑/↓ recorren todas las filas visibles en
-  orden de lectura (días → schedule → backlog, la misma lista que
+  orden de lectura (días → schedule → Yesterday → backlog, la misma lista que
   `orderedItems` arma en la ruta con las mismas funciones puras que los
   componentes); Space togglea done, `e` edita inline, Delete abre el confirm,
   Ctrl+↑/↓ corre un one-off un día **y la selección lo sigue** (su key lleva
