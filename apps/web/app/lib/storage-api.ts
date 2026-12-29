@@ -239,3 +239,49 @@ export const storageTransport: UploadTransport = {
 		await authenticatedApi.files({ id }).delete();
 	},
 };
+
+export type StorageGrant = Extract<
+	TreatyData<typeof authenticatedApi.files.grants.get>,
+	unknown[]
+>[number];
+
+/**
+ * Where a folder link opens. The token rides in the fragment, which browsers
+ * never send to a server or put in a Referer, so it stays out of every log
+ * between the person and this page.
+ */
+export function grantUrl(token: string) {
+	return `${window.location.origin}/shared/storage#${token}`;
+}
+
+export async function listGrants(): Promise<StorageGrant[]> {
+	const response = await authenticatedApi.files.grants.get();
+	if (response.status !== 200 || !Array.isArray(response.data))
+		throw new StorageApiError(response.status);
+	return response.data;
+}
+
+export async function createGrant(name: string, expiresAt: number) {
+	const response = await authenticatedApi.files.grants.post({
+		name,
+		expiresAt,
+	});
+	if (response.status !== 201 || !response.data || !('token' in response.data))
+		throw new StorageApiError(response.status);
+	return response.data;
+}
+
+export async function revokeGrant(id: string) {
+	const response = await authenticatedApi.files.grants({ id }).delete();
+	if (response.status !== 200 || !response.data || !('id' in response.data))
+		throw new StorageApiError(response.status);
+	return response.data;
+}
+
+/** The folder this page's link is confined to, asked of the link itself. */
+export async function readOwnGrant() {
+	const response = await authenticatedApi.files.grant.get();
+	if (response.status !== 200 || !response.data || !('path' in response.data))
+		throw new StorageApiError(response.status);
+	return response.data;
+}

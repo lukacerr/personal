@@ -40,6 +40,7 @@ export function StorageCards({
 	folders,
 	files,
 	currentFolder,
+	showParent,
 	resultMode,
 	selectedIds,
 	actions,
@@ -48,6 +49,8 @@ export function StorageCards({
 	folders: string[];
 	files: StoredFile[];
 	currentFolder: string | null;
+	/** Whether a `..` row leads anywhere: not at the root, nor in results. */
+	showParent: boolean;
 	resultMode: boolean;
 	selectedIds: Set<string>;
 	actions: StorageActions;
@@ -82,7 +85,7 @@ export function StorageCards({
 		: files;
 	return (
 		<ul ref={setList} className="divide-y rounded-xl border bg-card md:hidden">
-			{currentFolder && !resultMode ? (
+			{showParent ? (
 				<li>
 					<Button
 						variant="ghost"
@@ -228,9 +231,11 @@ export function StorageCards({
 									<DropdownMenuItem onClick={() => actions.onDownload(file)}>
 										<DownloadIcon /> Download
 									</DropdownMenuItem>
-									<DropdownMenuItem onClick={() => actions.onShare(file)}>
-										<Share2Icon /> Share
-									</DropdownMenuItem>
+									{actions.onShare ? (
+										<DropdownMenuItem onClick={() => actions.onShare?.(file)}>
+											<Share2Icon /> Share
+										</DropdownMenuItem>
+									) : null}
 									<DropdownMenuItem onClick={() => actions.onMove([file])}>
 										<MoveIcon /> Move
 									</DropdownMenuItem>

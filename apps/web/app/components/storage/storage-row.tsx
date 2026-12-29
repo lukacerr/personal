@@ -40,7 +40,7 @@ export type StorageActions = {
 	onNavigatePath: (path: string | null) => void;
 	onPreview: (file: StoredFile) => void;
 	onDownload: (file: StoredFile) => void;
-	onShare: (file: StoredFile) => void;
+	onShare?: (file: StoredFile) => void;
 	onMove: (files: StoredFile[]) => void;
 	onDelete: (file: StoredFile) => void;
 	onDeleteFolder: (name: string) => void;
@@ -435,16 +435,23 @@ export function FileDesktopRow({
 			</TableCell>
 			<TableCell>
 				{/* Sharing is what "access" means here, so the badge that states it is
-				    also the control that changes it. */}
-				<Badge
-					variant="secondary"
-					className="h-7 cursor-pointer gap-1 px-2.5 hover:bg-secondary/70"
-					render={<button type="button" aria-label={`Share ${file.name}`} />}
-					onClick={() => actions.onShare(file)}
-				>
-					{file.isPublic ? <Globe2Icon /> : <LockIcon />}
-					{file.isPublic ? 'Public' : 'Private'}
-				</Badge>
+				    also the control that changes it — where the viewer may change it. */}
+				{actions.onShare ? (
+					<Badge
+						variant="secondary"
+						className="h-7 cursor-pointer gap-1 px-2.5 hover:bg-secondary/70"
+						render={<button type="button" aria-label={`Share ${file.name}`} />}
+						onClick={() => actions.onShare?.(file)}
+					>
+						{file.isPublic ? <Globe2Icon /> : <LockIcon />}
+						{file.isPublic ? 'Public' : 'Private'}
+					</Badge>
+				) : (
+					<Badge variant="secondary" className="h-7 gap-1 px-2.5">
+						{file.isPublic ? <Globe2Icon /> : <LockIcon />}
+						{file.isPublic ? 'Public' : 'Private'}
+					</Badge>
+				)}
 				{/* Only while public: the count describes the link, and next to a
 				    Private badge it would read as views nobody can be having. */}
 				{file.isPublic ? (

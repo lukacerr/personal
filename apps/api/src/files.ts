@@ -25,7 +25,13 @@ import {
 } from '@api/files-storage';
 import { inFolder } from '@api/folder-paths';
 import { createIndexCache } from '@api/http-cache';
-import { file, note } from '@api/schema';
+import { file, note, storageGrant } from '@api/schema';
+import {
+	inScope,
+	issueGrantToken,
+	type StorageScope,
+} from '@api/storage-grants';
+import { dateTimestampMs } from '@api/validation';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import Elysia, { status } from 'elysia';
 import { z } from 'zod';
@@ -197,12 +203,59 @@ async function listObjectIds() {
  */
 const indexCache = createIndexCache('storage');
 
+/**
+ * The rows a caller may see: everything for the owner, one folder for a link.
+ * `and()` drops an `undefined` operand, so the owner's queries are unchanged.
+ */
+function visibleTo(scope: StorageScope | null) {
+	return scope ? inFolder(file.path, scope.path) : undefined;
+}
+
+/** The longest a link can be issued for; it can always be revoked sooner. */
+const MAX_GRANT_MS = 366 * 24 * 60 * 60 * 1000;
+
+const grantColumns = {
+	id: storageGrant.id,
+	name: storageGrant.name,
+	path: storageGrant.path,
+	expiresAt: storageGrant.expiresAt,
+	revokedAt: storageGrant.revokedAt,
+	createdAt: storageGrant.createdAt,
+};
+
+function serializeGrant(row: {
+	id: string;
+	name: string;
+	path: string;
+	expiresAt: Date;
+	revokedAt: Date | null;
+	createdAt: Date;
+}) {
+	return {
+		...row,
+		expiresAt: row.expiresAt.getTime(),
+		revokedAt: row.revokedAt?.getTime() ?? null,
+		createdAt: row.createdAt.getTime(),
+	};
+}
+
 export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	.use(authPlugin)
 	.get(
 		'/',
-		async ({ request, set }) =>
-			indexCache.conditional(request, set, async () => {
+		async ({ request, set, storageScope }) => {
+			// A link sees one folder, so its body is not the index the shared tag
+			// describes: it skips the cache and answers in full every time.
+			if (storageScope) {
+				const files = await db
+					.select(fileColumns)
+					.from(file)
+					.where(visibleTo(storageScope))
+					.orderBy(file.path, file.name);
+				return files.map(serialize);
+			}
+
+			return indexCache.conditional(request, set, async () => {
 				// No filter: every row here has its object in storage by construction.
 				const files = await db
 					.select(fileColumns)
@@ -210,8 +263,85 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 					.orderBy(file.path, file.name);
 
 				return files.map(serialize);
-			}),
+			});
+		},
 		{ detail: { summary: 'List stored files' } },
+	)
+	.get(
+		// The link's own answer to "where am I?": the only way the shared page
+		// learns which folder it is confined to.
+		'/grant',
+		async ({ storageScope }) => {
+			if (!storageScope) return status(404, { error: 'GRANT_NOT_FOUND' });
+			const [grant] = await db
+				.select(grantColumns)
+				.from(storageGrant)
+				.where(eq(storageGrant.id, storageScope.grantId))
+				.limit(1);
+			if (!grant) return status(404, { error: 'GRANT_NOT_FOUND' });
+			return {
+				name: grant.name,
+				path: grant.path,
+				expiresAt: grant.expiresAt.getTime(),
+			};
+		},
+		{ detail: { summary: 'Describe the link in use' } },
+	)
+	.get(
+		'/grants',
+		async () => {
+			const grants = await db
+				.select(grantColumns)
+				.from(storageGrant)
+				.orderBy(desc(storageGrant.createdAt));
+			return grants.map(serializeGrant);
+		},
+		{ detail: { summary: 'List folder links' } },
+	)
+	.post(
+		'/grants',
+		async ({ body }) => {
+			if (body.expiresAt <= Date.now())
+				return status(422, { error: 'GRANT_EXPIRY_IN_PAST' });
+			if (body.expiresAt > Date.now() + MAX_GRANT_MS)
+				return status(422, { error: 'GRANT_EXPIRY_TOO_FAR' });
+
+			const { token, digest } = issueGrantToken();
+			const [created] = await db
+				.insert(storageGrant)
+				.values({
+					id: crypto.randomUUID(),
+					name: body.name,
+					// The folder is the link's name, fixed from here on.
+					path: body.name,
+					digest,
+					expiresAt: new Date(body.expiresAt),
+				})
+				.returning(grantColumns);
+			if (!created) throw new Error('Insert returned no grant');
+			// The token is answered exactly once; only its digest is stored.
+			return status(201, { ...serializeGrant(created), token });
+		},
+		{
+			body: z.object({ name: fileName, expiresAt: dateTimestampMs }),
+			detail: { summary: 'Create a folder link' },
+		},
+	)
+	.delete(
+		'/grants/:id',
+		async ({ params }) => {
+			const [revoked] = await db
+				.update(storageGrant)
+				.set({ revokedAt: sql`coalesce(${storageGrant.revokedAt}, now())` })
+				.where(eq(storageGrant.id, params.id))
+				.returning(grantColumns);
+			if (!revoked) return status(404, { error: 'GRANT_NOT_FOUND' });
+			return serializeGrant(revoked);
+		},
+		{
+			params: z.object({ id: fileId }),
+			detail: { summary: 'Revoke a folder link' },
+		},
 	)
 	.get(
 		// Declared before `/:id`: that route parses its parameter as a uuid, so
@@ -258,7 +388,12 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.post(
 		'/uploads',
-		async ({ body }) => {
+		async ({ body, storageScope }) => {
+			if (body.files.some((request) => !inScope(storageScope, request.path)))
+				return status(403, { error: 'OUTSIDE_GRANT' });
+			// A link uploads into Storage, never on behalf of Notes.
+			if (storageScope)
+				for (const request of body.files) request.uploadedFromNotes = false;
 			// The advisory pre-check for every name travels as one SELECT rather
 			// than one per file: each pair keeps the `lower(coalesce(path, ''))` /
 			// `lower(name)` shape so the unique index still serves it, and the OR
@@ -369,9 +504,10 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.post(
 		'/:id/parts',
-		async ({ body, params }) => {
+		async ({ body, params, storageScope }) => {
 			const upload = await readPendingUpload(params.id);
-			if (!upload?.uploadId) return status(410, { error: 'UPLOAD_EXPIRED' });
+			if (!upload?.uploadId || !inScope(storageScope, upload.path))
+				return status(410, { error: 'UPLOAD_EXPIRED' });
 
 			if (body.partNumbers.some((part) => part > upload.partCount))
 				return status(422, { error: 'PART_OUT_OF_RANGE' });
@@ -404,11 +540,12 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.post(
 		'/:id/complete',
-		async ({ body, params }) => {
+		async ({ body, params, storageScope }) => {
 			const upload = await readPendingUpload(params.id);
 			// Without the reservation there is no upload id and no destination
 			// name, and guessing either one would be inventing data.
-			if (!upload) return status(410, { error: 'UPLOAD_EXPIRED' });
+			if (!upload || !inScope(storageScope, upload.path))
+				return status(410, { error: 'UPLOAD_EXPIRED' });
 
 			if (upload.uploadId) {
 				const completion = await completeMultipartUpload(
@@ -559,8 +696,15 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.patch(
 		'/bulk/move',
-		async ({ body }) => {
-			const requested = inArray(file.id, body.ids);
+		async ({ body, storageScope }) => {
+			if (!inScope(storageScope, body.path))
+				return status(403, { error: 'OUTSIDE_GRANT' });
+			// A file outside the link's folder counts as missing, which the guard
+			// below turns into moving nothing at all.
+			const requested = and(
+				inArray(file.id, body.ids),
+				visibleTo(storageScope),
+			);
 			// The count guard lives inside the UPDATE statement. If even one id is
 			// missing, the predicate is false for every row and nothing moves.
 			const moved = await db
@@ -592,11 +736,11 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.post(
 		'/bulk/links',
-		async ({ body }) => {
+		async ({ body, storageScope }) => {
 			const rows = await db
 				.select(fileColumns)
 				.from(file)
-				.where(inArray(file.id, body.ids));
+				.where(and(inArray(file.id, body.ids), visibleTo(storageScope)));
 			if (rows.length !== body.ids.length)
 				return status(404, { error: 'FILES_NOT_FOUND' });
 
@@ -624,11 +768,11 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.post(
 		'/bulk/delete',
-		async ({ body }) => {
+		async ({ body, storageScope }) => {
 			const existing = await db
 				.select({ id: file.id })
 				.from(file)
-				.where(inArray(file.id, body.ids));
+				.where(and(inArray(file.id, body.ids), visibleTo(storageScope)));
 			const existingIds = new Set(existing.map((entry) => entry.id));
 			const result = await deleteStoredFiles(
 				body.ids.filter((id) => existingIds.has(id)),
@@ -657,7 +801,16 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.patch(
 		'/folders',
-		async ({ body }) => {
+		async ({ body, storageScope }) => {
+			// The link's own folder is its root: renaming it would move every
+			// file out from under the link.
+			if (
+				!inScope(storageScope, body.to) ||
+				!inScope(storageScope, body.from) ||
+				(storageScope &&
+					body.from.toLowerCase() === storageScope.path.toLowerCase())
+			)
+				return status(403, { error: 'OUTSIDE_GRANT' });
 			// A pure update: the storage key never depended on the path, so moving
 			// a folder of five hundred files touches storage not at all.
 			const renamed = await db
@@ -678,7 +831,9 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.delete(
 		'/folders',
-		async ({ body }) => {
+		async ({ body, storageScope }) => {
+			if (!inScope(storageScope, body.path))
+				return status(403, { error: 'OUTSIDE_GRANT' });
 			const targets = await db
 				.select({ id: file.id })
 				.from(file)
@@ -703,11 +858,11 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.get(
 		'/:id',
-		async ({ params }) => {
+		async ({ params, storageScope }) => {
 			const [result] = await db
 				.select(fileColumns)
 				.from(file)
-				.where(eq(file.id, params.id))
+				.where(and(eq(file.id, params.id), visibleTo(storageScope)))
 				.limit(1);
 
 			if (!result) return status(404, { error: 'FILE_NOT_FOUND' });
@@ -720,11 +875,11 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.get(
 		'/:id/link',
-		async ({ params, query }) => {
+		async ({ params, query, storageScope }) => {
 			const [result] = await db
 				.select({ name: file.name, contentType: file.contentType })
 				.from(file)
-				.where(eq(file.id, params.id))
+				.where(and(eq(file.id, params.id), visibleTo(storageScope)))
 				.limit(1);
 
 			if (!result) return status(404, { error: 'FILE_NOT_FOUND' });
@@ -750,11 +905,14 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.patch(
 		'/:id',
-		async ({ body, params }) => {
+		async ({ body, params, storageScope }) => {
+			if (!inScope(storageScope, body.path))
+				return status(403, { error: 'OUTSIDE_GRANT' });
 			const [updated] = await db
 				.update(file)
-				.set(body)
-				.where(eq(file.id, params.id))
+				// Publishing is the owner's call: a link renames and moves only.
+				.set(storageScope ? { name: body.name, path: body.path } : body)
+				.where(and(eq(file.id, params.id), visibleTo(storageScope)))
 				.returning(fileColumns);
 			await indexCache.invalidate();
 
@@ -769,11 +927,11 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 	)
 	.delete(
 		'/:id',
-		async ({ params }) => {
+		async ({ params, storageScope }) => {
 			// The same id can name either a stored file or an upload still running,
 			// and cancelling one is the same gesture as deleting the other.
 			const upload = await readPendingUpload(params.id);
-			if (upload) {
+			if (upload && inScope(storageScope, upload.path)) {
 				if (upload.uploadId)
 					await abortMultipartUpload(upload.id, upload.uploadId);
 				await deleteObject(upload.id);
@@ -785,7 +943,7 @@ export const filesRouter = new Elysia({ prefix: '/files', tags: ['Storage'] })
 			const [existing] = await db
 				.select({ id: file.id })
 				.from(file)
-				.where(eq(file.id, params.id))
+				.where(and(eq(file.id, params.id), visibleTo(storageScope)))
 				.limit(1);
 			if (existing) {
 				const result = await deleteStoredFiles([params.id], {

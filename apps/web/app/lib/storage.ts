@@ -592,6 +592,28 @@ export function parentFolder(folder: string | null) {
 	return segments.length > 0 ? segments.join('/') : null;
 }
 
+/**
+ * Whether a path sits under the folder a screen is confined to — a shared
+ * link's folder — compared case-insensitively like the server does. A `null`
+ * root is the whole of Storage.
+ */
+export function isWithinRoot(root: string | null, path: string | null) {
+	if (root === null) return true;
+	if (path === null) return false;
+	const folder = root.toLocaleLowerCase();
+	const candidate = path.toLocaleLowerCase();
+	return candidate === folder || candidate.startsWith(`${folder}/`);
+}
+
+/** Whether a folder link still opens, and if not, why. */
+export function grantStatus(
+	grant: { expiresAt: number; revokedAt: number | null },
+	now: number,
+) {
+	if (grant.revokedAt !== null) return 'revoked' as const;
+	return grant.expiresAt > now ? ('active' as const) : ('expired' as const);
+}
+
 /** How a move turned out, for the caller to phrase however it needs to. */
 export type FileMoveResult = 'moved' | 'same' | 'conflict' | 'failed';
 

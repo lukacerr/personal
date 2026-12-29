@@ -29,6 +29,7 @@ import {
 	ChevronDownIcon,
 	FilterIcon,
 	HardDriveIcon,
+	Link2Icon,
 	MoreHorizontalIcon,
 	RefreshCwIcon,
 	SearchIcon,
@@ -87,6 +88,8 @@ export function StorageToolbar({
 	onRefresh,
 	onReconcile,
 	onUpload,
+	onManageLinks,
+	guest = false,
 }: {
 	view: StorageView;
 	/** Every type present, as labels; the view holds them lowercased. */
@@ -106,6 +109,9 @@ export function StorageToolbar({
 	onRefresh: () => void;
 	onReconcile: () => void;
 	onUpload: () => void;
+	onManageLinks?: () => void;
+	/** Opened from a folder link: no bucket maintenance, publishing or Notes. */
+	guest?: boolean;
 }) {
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const activeFilters =
@@ -238,25 +244,33 @@ export function StorageToolbar({
 						</Button>
 					</div>
 
-					<DropdownMenu>
-						<DropdownMenuTrigger
-							render={
-								<Button
-									size="icon"
-									variant="ghost"
-									aria-label="More storage actions"
-								/>
-							}
-						>
-							<MoreHorizontalIcon />
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end">
-							<DropdownMenuItem onClick={onReconcile} disabled={busy}>
-								<HardDriveIcon />
-								Reconcile storage
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
+					{guest ? null : (
+						<DropdownMenu>
+							<DropdownMenuTrigger
+								render={
+									<Button
+										size="icon"
+										variant="ghost"
+										aria-label="More storage actions"
+									/>
+								}
+							>
+								<MoreHorizontalIcon />
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end" className="w-56">
+								{onManageLinks ? (
+									<DropdownMenuItem onClick={onManageLinks}>
+										<Link2Icon />
+										Folder links
+									</DropdownMenuItem>
+								) : null}
+								<DropdownMenuItem onClick={onReconcile} disabled={busy}>
+									<HardDriveIcon />
+									Reconcile storage
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
+					)}
 				</div>
 
 				<CollapsibleContent className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
@@ -285,39 +299,45 @@ export function StorageToolbar({
 						</fieldset>
 
 						<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-							<fieldset>
-								<legend className="mb-2 font-medium text-sm">Visibility</legend>
-								<div className="flex flex-wrap gap-2">
-									{visibilityOptions.map(([value, label]) => (
-										<Toggle
-											key={value}
-											size="sm"
-											variant="outline"
-											pressed={view.visibility === value}
-											onPressedChange={() => onVisibilityChange(value)}
-										>
-											{label}
-										</Toggle>
-									))}
-								</div>
-							</fieldset>
+							{guest ? null : (
+								<>
+									<fieldset>
+										<legend className="mb-2 font-medium text-sm">
+											Visibility
+										</legend>
+										<div className="flex flex-wrap gap-2">
+											{visibilityOptions.map(([value, label]) => (
+												<Toggle
+													key={value}
+													size="sm"
+													variant="outline"
+													pressed={view.visibility === value}
+													onPressedChange={() => onVisibilityChange(value)}
+												>
+													{label}
+												</Toggle>
+											))}
+										</div>
+									</fieldset>
 
-							<fieldset>
-								<legend className="mb-2 font-medium text-sm">Source</legend>
-								<div className="flex flex-wrap gap-2">
-									{sourceOptions.map(([value, label]) => (
-										<Toggle
-											key={value}
-											size="sm"
-											variant="outline"
-											pressed={view.source === value}
-											onPressedChange={() => onSourceChange(value)}
-										>
-											{label}
-										</Toggle>
-									))}
-								</div>
-							</fieldset>
+									<fieldset>
+										<legend className="mb-2 font-medium text-sm">Source</legend>
+										<div className="flex flex-wrap gap-2">
+											{sourceOptions.map(([value, label]) => (
+												<Toggle
+													key={value}
+													size="sm"
+													variant="outline"
+													pressed={view.source === value}
+													onPressedChange={() => onSourceChange(value)}
+												>
+													{label}
+												</Toggle>
+											))}
+										</div>
+									</fieldset>
+								</>
+							)}
 
 							<fieldset>
 								<legend className="mb-2 font-medium text-sm">Uploaded</legend>

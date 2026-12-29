@@ -19,6 +19,7 @@ import {
 import { Spinner } from '@web/components/ui/spinner';
 import {
 	canDropFolder,
+	isWithinRoot,
 	normalizeStoragePath,
 	parentFolder,
 	validateStoragePath,
@@ -57,11 +58,14 @@ export function StorageMove({
 	folders,
 	onClose,
 	onMove,
+	root = null,
 }: {
 	target: StorageMoveTarget | undefined;
 	folders: Array<string | null>;
 	onClose: () => void;
 	onMove: (path: string | null) => Promise<string | undefined>;
+	/** Destinations end at this folder; nothing above it is offered or typed. */
+	root?: string | null;
 }) {
 	const [selected, setSelected] = useState<string | null>(null);
 	const [query, setQuery] = useState('');
@@ -73,7 +77,8 @@ export function StorageMove({
 	const pathError = query ? validateStoragePath(query) : undefined;
 
 	const allowed = (path: string | null) =>
-		target?.kind !== 'folder' || canDropFolder(target.path, path);
+		isWithinRoot(root, path) &&
+		(target?.kind !== 'folder' || canDropFolder(target.path, path));
 	const destinations = folders.filter(allowed);
 	const queryIsNew =
 		Boolean(normalizedQuery) &&

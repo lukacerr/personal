@@ -6,7 +6,9 @@ import {
 	fileTypeLabel,
 	filterStorageFiles,
 	formatBytes,
+	grantStatus,
 	isDuplicateName,
+	isWithinRoot,
 	normalizeStoragePath,
 	parentFolder,
 	parseStorageView,
@@ -603,5 +605,30 @@ describe('Storage selection', () => {
 				{ ...entry('kept.txt', null), id: 'kept' },
 			]),
 		).toEqual(new Set(['kept']));
+	});
+});
+
+describe('isWithinRoot', () => {
+	it.each([
+		[null, null, true],
+		[null, 'anything/at/all', true],
+		['Fotos viejas', 'Fotos viejas', true],
+		['Fotos viejas', 'fotos viejas/1990', true],
+		['Fotos viejas', null, false],
+		['Fotos viejas', 'Fotos viejas 2', false],
+		['Fotos viejas', 'private', false],
+	])('root %s contains %s → %s', (root, path, expected) => {
+		expect(isWithinRoot(root, path)).toBe(expected);
+	});
+});
+describe('grantStatus', () => {
+	const now = 1_000_000;
+	it.each([
+		[{ expiresAt: now + 1, revokedAt: null }, 'active'],
+		[{ expiresAt: now, revokedAt: null }, 'expired'],
+		// Revoked says more than expired: it was cut off on purpose.
+		[{ expiresAt: now - 5, revokedAt: now - 10 }, 'revoked'],
+	] as const)('%o → %s', (grant, expected) => {
+		expect(grantStatus(grant, now)).toBe(expected);
 	});
 });

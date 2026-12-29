@@ -1,5 +1,11 @@
 import { cache, env } from '@api/env';
 import { authorizeIntegration } from '@api/integration-audit';
+import {
+	GRANT_TOKEN_PREFIX,
+	guestMayCall,
+	resolveGrant,
+	type StorageScope,
+} from '@api/storage-grants';
 import jwt from '@elysia/jwt';
 import Elysia, { redirect } from 'elysia';
 import { HttpError } from 'elysia-logger';
@@ -159,13 +165,32 @@ export const createAuthPlugin =
 			})
 			.resolve(
 				async ({ headers: { authorization }, jwt, request, route, body }) => {
+					if (authorization?.startsWith(`Bearer ${GRANT_TOKEN_PREFIX}`)) {
+						// Checked before the development bypass on purpose: a link must
+						// stay confined to its folder in every environment.
+						if (!guestMayCall(request.method, route))
+							throw new HttpError(403, 'GRANT_FORBIDDEN');
+						const scope = await resolveGrant(authorization.slice(7));
+						if (!scope) throw new HttpError(401, 'INVALID_GRANT');
+						return {
+							authPayload: { email: 'guest@localhost' },
+							storageScope: scope as StorageScope | null,
+						};
+					}
+
 					if (authorization?.startsWith('Bearer pmt_')) {
 						await authorizeIntegration(request, route, body);
-						return { authPayload: { email: 'integration@localhost' } };
+						return {
+							authPayload: { email: 'integration@localhost' },
+							storageScope: null as StorageScope | null,
+						};
 					}
 
 					if (mode !== 'production')
-						return { authPayload: { email: 'dev@localhost' } };
+						return {
+							authPayload: { email: 'dev@localhost' },
+							storageScope: null as StorageScope | null,
+						};
 
 					if (!authorization) throw new HttpError(401, 'MISSING_TOKEN');
 					const payload = await jwt.verify(authorization.split(' ')[1]);
@@ -173,7 +198,10 @@ export const createAuthPlugin =
 					// bearer; the plugin schema alone would let it through.
 					if (payload === false || payload.typ !== 'access')
 						throw new HttpError(401, 'INVALID_TOKEN');
-					return { authPayload: payload };
+					return {
+						authPayload: payload,
+						storageScope: null as StorageScope | null,
+					};
 				},
 			);
 

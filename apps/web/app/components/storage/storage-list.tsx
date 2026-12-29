@@ -56,6 +56,7 @@ export function StorageList({
 	onMoveFolder,
 	onDropFiles,
 	onDropFolder,
+	root = null,
 }: {
 	folders: string[];
 	files: StoredFile[];
@@ -68,7 +69,8 @@ export function StorageList({
 	onNavigatePath: (path: string | null) => void;
 	onPreview: (file: StoredFile) => void;
 	onDownload: (file: StoredFile) => void;
-	onShare: (file: StoredFile) => void;
+	/** Absent where publishing is not the viewer's call. */
+	onShare?: (file: StoredFile) => void;
 	onMove: (files: StoredFile[]) => void;
 	onDelete: (file: StoredFile) => void;
 	onRenameFile: StorageActions['onRenameFile'];
@@ -80,6 +82,8 @@ export function StorageList({
 		path: string | null,
 	) => Promise<FileMoveResult>;
 	onDropFolder: (name: string, path: string | null) => Promise<FileMoveResult>;
+	/** The folder this screen is confined to; nothing above it is reachable. */
+	root?: string | null;
 }) {
 	const [editing, setEditing] = useState<string>();
 	const [dragging, setDragging] = useState<DragSource>();
@@ -93,6 +97,10 @@ export function StorageList({
 		files.length > 0 && files.every((file) => selectedIds.has(file.id));
 	const someSelected = files.some((file) => selectedIds.has(file.id));
 	const parentPath = parentFolder(currentFolder);
+	const showParent =
+		currentFolder !== null &&
+		!resultMode &&
+		currentFolder.toLocaleLowerCase() !== root?.toLocaleLowerCase();
 	const actions: StorageActions = {
 		onOpenFolder,
 		onNavigatePath,
@@ -242,7 +250,7 @@ export function StorageList({
 						</TableRow>
 					</TableHeader>
 					<TableBody ref={setBody}>
-						{currentFolder && !resultMode ? (
+						{showParent ? (
 							<ParentDesktopRow
 								parentPath={parentPath}
 								disabled={dropDisabled(parentPath)}
@@ -311,13 +319,14 @@ export function StorageList({
 				folders={folders}
 				files={files}
 				currentFolder={currentFolder}
+				showParent={showParent}
 				resultMode={resultMode}
 				selectedIds={selectedIds}
 				actions={actions}
 				onToggle={onToggleSelected}
 			/>
 
-			{empty && !(currentFolder && !resultMode) ? (
+			{empty && !showParent ? (
 				<div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-12 text-center">
 					<FolderIcon className="size-10 text-muted-foreground" />
 					<p className="font-medium">

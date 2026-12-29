@@ -7,3 +7,4 @@ export * from '@api/schema/integration-token';
 export * from '@api/schema/note';
 export * from '@api/schema/note-mutation';
 export * from '@api/schema/payment';
+export * from '@api/schema/storage-grant';

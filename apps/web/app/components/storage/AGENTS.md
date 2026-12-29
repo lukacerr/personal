@@ -6,7 +6,8 @@ sincronización, registro de systems, shell) están en el `AGENTS.md` de la raí
 siguen aplicando acá. Lo server-side de Storage está en `apps/api/AGENTS.md`.
 
 Lee este archivo antes de modificar `apps/web/app/components/storage/**`,
-`apps/web/app/lib/storage*.ts` o `apps/web/app/routes/_app.storage.tsx`.
+`apps/web/app/lib/storage*.ts`, `apps/web/app/routes/_app.storage.tsx` o
+`apps/web/app/routes/shared.storage.tsx`.
 
 ## Índice y rendimiento
 
@@ -50,3 +51,9 @@ Lee este archivo antes de modificar `apps/web/app/components/storage/**`,
 - La selección bulk de Storage incluye solo archivos, se conserva al ordenar y se limpia al cambiar path/búsqueda/filtros. Solo un move de la selección entera la termina: arrastrar un archivo ajeno no es motivo para tirar el resto. Bulk move es un único UPDATE atómico de metadata; bulk delete reporta resultados parciales y siempre borra S3 antes que Postgres. IDs faltantes en delete son idempotentes.
 - Bulk download no pasa bytes por Cloud Run: la API entrega un manifest de URLs firmadas y `client-zip` arma un ZIP en el browser preservando paths. Si existe `showSaveFilePicker`, se streamea al disco; el fallback Blob (incluido Android WebView) se limita a 100 MiB para no agotar memoria. Cerrar el diálogo nativo de guardado es una respuesta, no un fallo: llega como `AbortError` y significa "ahora no".
 - La command palette no necesita virtualización porque nunca renderiza más de lo que pidió: cada system responde a lo sumo `limit` comandos, y Storage acota además las carpetas por separado para que los archivos siempre tengan lugar. Lo que sí cuesta por tecla es derivar las carpetas del índice — 5,3 ms sobre 10.000 archivos —, así que se memoiza contra la identidad del array de archivos, que el store reemplaza cada vez que algo cambia.
+
+## Folder links
+
+- La pantalla es una sola: `StorageScreen` (`components/storage/storage-screen.tsx`) la monta `/storage` entera y `/shared/storage` (pública, fuera de `_app`) con `root` y `guest`. No dupliques la UI para el invitado; lo que no le corresponde (publicar, reconcile, filtro de origen/visibilidad, gestionar links) se apaga por props.
+- El token viaja en el **fragmento** (`/shared/storage#psg_…`) para que no llegue a ningún log ni Referer, y se guarda en `sessionStorage` porque la pantalla reescribe la URL y pierde el hash. `useStorageGuest` lo tiene en memoria y `authenticatedApi` lo manda en lugar del access token; un 401 marca el link como rechazado, nunca cierra la sesión del dueño.
+- `root` es la carpeta del link: `isWithinRoot` acota la carpeta de la URL, la fila `..` desaparece en la raíz y el diálogo Move no ofrece ni acepta destinos fuera. Es comodidad: el confinamiento real es del server.
