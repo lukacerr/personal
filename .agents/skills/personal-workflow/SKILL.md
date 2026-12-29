@@ -35,12 +35,14 @@ bun run db:pull
 ```
 
 - `db:pull` necesita `pg_dump` y `psql` del **mismo major que producción**
-  (Neon corre PostgreSQL 18; el contenedor `db` local es 17). Si no están en el
-  PATH, compilá un shim temporal fuera del repo que ejecute `pg_dump` en un
-  contenedor `postgres:18` (montando el directorio del `--file`) y `psql` con
-  `docker compose exec -T db psql`, llevando el `--file` con `docker compose cp`
-  y pasando `PGPASSWORD` con `-e`. El script no se modifica: el shim solo se
-  antepone al `PATH` de esa sesión.
+  (PostgreSQL 18, igual que el contenedor `db` de Compose). Si no están en el
+  PATH del host, usá los del contenedor: compilá un shim temporal **fuera del
+  repo** (`bun build --compile` a `pg_dump.exe` y una copia `psql.exe`) que
+  reenvíe los argumentos a `docker compose exec -T -e PGPASSWORD -e PGCONNECT_TIMEOUT db <tool>`,
+  cambiando el `--file=<ruta del host>` por `/tmp/…` y moviéndolo con
+  `docker compose cp` (de vuelta al host después de `pg_dump`, hacia el
+  contenedor antes de `psql`). Anteponé su carpeta al `PATH` solo en esa sesión
+  y borrala al terminar. El script no se modifica.
 - Después del pull, aplicá a mano las migraciones que todavía no están en
   producción:
   `Get-Content apps/api/migrations/<tag>.sql -Raw | docker compose exec -T db psql -U personal -d personal`.
@@ -76,6 +78,5 @@ bun run db:pull
   los volúmenes son bind mounts con datos del usuario).
 - Cerrá Docker Desktop si no estaba corriendo (`Stop-Process -Name "Docker Desktop"`
   y `wsl --shutdown` si el daemon sigue vivo).
-- Borrá imágenes que bajaste solo para la tarea (por ejemplo `postgres:18`) y los
-  shims o archivos temporales.
+- Borrá los shims y archivos temporales.
 - La base local queda con la copia de producción: es el estado sano esperado.

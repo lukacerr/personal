@@ -216,7 +216,7 @@ Web:
 
 Entorno local con Docker Compose:
 
-- `docker-compose.yml` levanta web, API, PostgreSQL 17, un shim propio del endpoint HTTP `/sql` de Neon (servicio `db-proxy`, `apps/api/scripts/neon-http-shim.ts`: Bun.serve sobre un pool de `pg` con parsers identidad), MinIO, Redis detrás de un proxy REST compatible con Upstash. El shim reemplazó a `local-neon-http-proxy`, que costaba ~150 ms por request re-consultando secretos SCRAM contra su control plane mock (la suite de API tardaba ~125 s); el shim responde en ~1 ms.
+- `docker-compose.yml` levanta web, API, PostgreSQL 18 (mismo major que Neon; el bind mount va en `/var/lib/postgresql`, no en `.../data`), un shim propio del endpoint HTTP `/sql` de Neon (servicio `db-proxy`, `apps/api/scripts/neon-http-shim.ts`: Bun.serve sobre un pool de `pg` con parsers identidad), MinIO, Redis detrás de un proxy REST compatible con Upstash. El shim reemplazó a `local-neon-http-proxy`, que costaba ~150 ms por request re-consultando secretos SCRAM contra su control plane mock (la suite de API tardaba ~125 s); el shim responde en ~1 ms.
 - Compose usa `dev.Dockerfile` para web/API: monta las fuentes, ejecuta `bun --watch` en API y React Router/Vite HMR en web. No reutilices ni conviertas `api.Dockerfile` en una imagen de desarrollo; es exclusivamente la imagen compilada de Cloud Run.
 - Las dependencias de desarrollo quedan dentro de la imagen y no se montan desde el host. Los cambios de código tienen recarga automática; cambios en manifests, lockfile o Dockerfiles requieren `bun run docker:rebuild`.
 - Cuando agregues o cambies dependencias durante una tarea, ejecuta inmediatamente `bun run docker:rebuild` en vez de levantar un servidor host paralelo, para que la instancia visible en `localhost:5173` permanezca actualizada para el usuario.
@@ -237,7 +237,7 @@ Entorno local con Docker Compose:
 - Las notas que referenciaban una credencial no se tocan: su bloque guarda el id y reporta una referencia que ya no está, que es exactamente lo que la copia local debe decir.
 - `pg_dump` se conecta al endpoint directo de Neon, no al pooler: el pooler es PgBouncer en modo transacción y no sirve el trabajo a nivel sesión que `pg_dump` necesita. El script deriva ese host sacando `-pooler`.
 - Las contraseñas viajan por `PGPASSWORD` y no dentro del connection string, para que no queden expuestas en `ps`.
-- `pg_dump` tiene que ser del mismo major que Neon (PostgreSQL 18), más nuevo que el `db` local (17). En una máquina sin client tools, la skill `personal-workflow` describe el shim temporal por Docker; el script no se toca.
+- `pg_dump` tiene que ser del mismo major que Neon (PostgreSQL 18), y por eso el `db` local corre 18 también: un major distinto en cualquiera de los dos lados rompe el pull (dump viejo contra server nuevo) o el restore. Al subir Neon de major, subí la imagen de Compose en el mismo cambio. En una máquina sin client tools, la skill `personal-workflow` describe cómo usar los binarios del contenedor `db`; el script no se toca.
 
 No despliegues servicios a mano (Cloud Run, Pages, `mig:push`): el despliegue es el push a `main` del flujo `personal-workflow`.
 

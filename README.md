@@ -27,7 +27,7 @@ El build ejecuta Workbox después de React Router para precachear `index.html` y
 
 ## Entorno local con Docker
 
-El entorno de datos es completamente local: PostgreSQL 17 guarda sus datos en `./volumes/postgres` y un proxy HTTP traduce las consultas de `@neondatabase/serverless` hacia esa instancia. No requiere una cuenta ni credenciales de Neon Cloud. El proxy usa la imagen comunitaria `ghcr.io/timowilhelm/local-neon-http-proxy`, fijada por digest en Compose.
+El entorno de datos es completamente local: PostgreSQL 18 guarda sus datos en `./volumes/postgres` y un proxy HTTP traduce las consultas de `@neondatabase/serverless` hacia esa instancia. No requiere una cuenta ni credenciales de Neon Cloud. El proxy usa la imagen comunitaria `ghcr.io/timowilhelm/local-neon-http-proxy`, fijada por digest en Compose.
 
 1. Opcionalmente, configura los valores locales:
 
