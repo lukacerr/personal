@@ -16,6 +16,26 @@ export function isEditableTarget(target: EventTarget | null) {
 	);
 }
 
+/** Whether the primary input is a finger, i.e. text arrives by soft keyboard. */
+export function isTouchPrimary() {
+	return (
+		typeof window !== 'undefined' &&
+		window.matchMedia?.('(pointer: coarse)').matches === true
+	);
+}
+
+/**
+ * Whether Enter in a multi-line field commits instead of breaking the line.
+ * Soft keyboards have no Shift+Enter, so on touch Enter stays a newline and
+ * the field commits through an explicit button or blur instead.
+ */
+export function isSubmitEnter(
+	event: Pick<KeyboardEvent, 'key' | 'shiftKey'>,
+	touch = isTouchPrimary(),
+) {
+	return event.key === 'Enter' && !event.shiftKey && !touch;
+}
+
 /** The fields every shortcut predicate reads, so a test can hand over a literal. */
 export type ShortcutEvent = Pick<
 	KeyboardEvent,

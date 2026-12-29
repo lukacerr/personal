@@ -177,7 +177,11 @@ Lee este archivo antes de modificar `apps/web/app/components/calendar/**`,
   `editedEventDate` la conserva al commitear un texto sin fecha
   (`dateExplicit` en el parse) — el par round-tripea a nivel evento, no a
   nivel texto. Escribir una fecha explícita sí rebasea la serie. Enter commitea,
-  Shift+Enter agrega línea de details, Esc descarta, blur commitea. Solo
+  Shift+Enter agrega línea de details, Esc descarta, blur commitea. **En touch
+  (`pointer: coarse`, `isSubmitEnter`) Enter es salto de línea**: el teclado
+  virtual no tiene Shift+Enter y sin esto los details eran imposibles en el
+  teléfono; la fila commitea por blur y el quick-add por su botón ↵, que solo
+  existe en touch. Solo
   sobreviven el confirm de borrado y el cheatsheet de `?`. `a` y `?new=1` de
   la palette llevan el caret a la línea de add.
 - **La pantalla es keyboard-first**: ↑/↓ recorren todas las filas visibles en

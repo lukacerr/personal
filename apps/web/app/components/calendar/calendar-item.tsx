@@ -23,7 +23,7 @@ import {
 } from '@web/lib/calendar';
 import type { CalendarEvent } from '@web/lib/calendar-api';
 import type { LocalEvent } from '@web/lib/calendar-db';
-import { isEditableTarget } from '@web/lib/keyboard';
+import { isEditableTarget, isSubmitEnter } from '@web/lib/keyboard';
 import { cn } from '@web/lib/utils';
 import {
 	CopyIcon,
@@ -105,7 +105,7 @@ function InlineEditor({
 			onChange={(input) => setValue(input.target.value)}
 			onBlur={() => commit(false)}
 			onKeyDown={(input) => {
-				if (input.key === 'Enter' && !input.shiftKey) {
+				if (isSubmitEnter(input)) {
 					input.preventDefault();
 					commit(true);
 				}
