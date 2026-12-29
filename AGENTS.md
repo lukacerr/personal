@@ -21,7 +21,7 @@ Este archivo contiene **solo lo transversal**: arquitectura, stack, convenciones
 | `apps/web/app/components/credentials/AGENTS.md` | Credentials en la web: cripto cliente, compuerta del secreto, enmascarado, lista, diálogos | `apps/web/app/components/credentials/**`, `app/lib/credentials*.ts`, `app/routes/_app.credentials.tsx` |
 | `apps/web/app/components/finance/AGENTS.md` | Finance en la web: rango elegido a mano y recordado, las dos puntas del spread, ventana de suscripciones, totales por moneda, desglose por tag | `apps/web/app/components/finance/**`, `app/lib/finance*.ts`, `app/routes/_app.finance.tsx` |
 | `apps/web/app/components/notes/AGENTS.md` | Notes en la web: base local, editor, schema BlockNote, matemática, adjuntos, credenciales referenciadas, historial, compartir | `apps/web/app/components/notes/**`, `app/lib/notes-*.ts`, `app/routes/_app.notes.tsx`, `app/routes/public.notes.tsx` |
-| `apps/web/app/components/storage/AGENTS.md` | Storage en la web: índice, subida, preview, filtros, interacción de la lista, acciones bulk | `apps/web/app/components/storage/**`, `app/lib/storage*.ts`, `app/routes/_app.storage.tsx` |
+| `apps/web/app/components/storage/AGENTS.md` | Storage en la web: índice, subida, preview, filtros, interacción de la lista, acciones bulk, folder links | `apps/web/app/components/storage/**`, `app/lib/storage*.ts`, `app/routes/_app.storage.tsx`, `app/routes/shared.storage.tsx` |
 
 Reglas:
 
@@ -237,8 +237,9 @@ Entorno local con Docker Compose:
 - Las notas que referenciaban una credencial no se tocan: su bloque guarda el id y reporta una referencia que ya no está, que es exactamente lo que la copia local debe decir.
 - `pg_dump` se conecta al endpoint directo de Neon, no al pooler: el pooler es PgBouncer en modo transacción y no sirve el trabajo a nivel sesión que `pg_dump` necesita. El script deriva ese host sacando `-pooler`.
 - Las contraseñas viajan por `PGPASSWORD` y no dentro del connection string, para que no queden expuestas en `ps`.
+- `pg_dump` tiene que ser del mismo major que Neon (PostgreSQL 18), más nuevo que el `db` local (17). En una máquina sin client tools, la skill `personal-workflow` describe el shim temporal por Docker; el script no se toca.
 
-No despliegues servicios salvo pedido explícito del usuario.
+No despliegues servicios a mano (Cloud Run, Pages, `mig:push`): el despliegue es el push a `main` del flujo `personal-workflow`.
 
 ## Comandos
 
@@ -272,12 +273,12 @@ Los scripts `bun run mig` y `bun run mig:push` están disponibles desde la raíz
 
 - Puedes modificar esquemas Drizzle y generar la migración con `bun run mig` (`drizzle-kit generate`): solo diffea el esquema contra el snapshot y no toca ninguna base.
 - Aplicarla **en local** también es parte del trabajo, porque sin eso no corren los tests de API. `drizzle-kit migrate` no funciona contra el stack local, así que se corre el SQL generado directamente contra Postgres: `docker compose exec -T db psql -U personal -d personal < apps/api/migrations/<tag>.sql`.
-- **Nunca ejecutes `bun run mig:push` ni `drizzle-kit migrate`.** Ese comando apunta a `DATABASE_URL` y es el único camino hacia producción. Producción la migra `.github/workflows/migrate.yml` al llegar los cambios a `main`, y el push lo hace el usuario después de revisar.
+- **Nunca ejecutes `bun run mig:push` ni `drizzle-kit migrate`.** Ese comando apunta a `DATABASE_URL` y es el único camino hacia producción. Producción la migra `.github/workflows/migrate.yml` al llegar los cambios a `main`.
 - La tabla `__migrations` local llegó copiada por `db:pull` y refleja el ledger de producción, no lo aplicado en local; aplicar el SQL a mano no la actualiza y eso es esperado.
 - No edites migraciones generadas salvo pedido explícito.
-- No crees commits, no hagas amend, no pushes y no abras PRs como parte automática de una tarea.
-- Deja los cambios en el worktree para revisión humana. Solo realiza operaciones Git de escritura si el usuario las pide explícitamente en ese momento.
-- No reviertas ni reformatees cambios concurrentes o ajenos a la tarea.
+- **El cierre de una tarea es el de la skill `personal-workflow`** (`.agents/skills/personal-workflow/SKILL.md`): stack local con copia de producción, validación en el browser, un commit por feature con hooks (nunca `--no-verify`), push a `main` y la máquina devuelta al estado inicial. Ese push despliega; es parte del trabajo, no un paso extra que haya que pedir.
+- Nunca hagas amend ni force-push de lo ya pusheado, y no abras PRs salvo pedido.
+- No reviertas ni reformatees cambios concurrentes o ajenos a la tarea; si el worktree tenía cambios ajenos al empezar, no los incluyas en tus commits.
 
 ## Flujo De Trabajo
 
@@ -292,6 +293,7 @@ Los scripts `bun run mig` y `bun run mig:push` están disponibles desde la raíz
 9. Ejecuta como mínimo `bun run typecheck` y `bun run test` al terminar cambios de código.
 10. Ejecuta el build relevante cuando cambies bundling, rutas, contratos, dependencias o despliegue.
 11. Reporta cualquier validación que no hayas podido ejecutar y la razón exacta.
+12. Cierra siguiendo la skill `personal-workflow`: prueba local con la base de producción copiada, commits por feature, push a `main` y limpieza del entorno.
 
 El hook pre-commit es una red de seguridad, no reemplaza la verificación durante el desarrollo.
 
@@ -306,6 +308,7 @@ Las skills locales viven en `.agents/skills`. Si una tarea coincide con una skil
 | React y arquitectura UI | `react-router`, `react-best-practices`, `composition-patterns` |
 | Diseño y componentes | `frontend-design`, `shadcn`, `tailwind-css-patterns`, `tailwind-v4-shadcn` |
 | Calidad de producto | `accessibility`, `seo` |
+| Flujo de trabajo | `personal-workflow` (obligatoria para cerrar toda tarea) |
 
 Usa varias skills cuando la tarea cruce áreas, por ejemplo `react-router` + `shadcn` + `accessibility` para una nueva pantalla o `elysiajs` + `drizzle` + `zod` para una feature persistida.
 
